@@ -155,17 +155,18 @@ status(0x21, "\xFF")
 assert(#created == 0)
 status(0x21, "\xFF\x01")
 status(0x21, "\xFF\x00")
-assert(#created == 1 and created[1].parent_assigned_child_key == "light-2")
+assert(#created == 1 and created[1].parent_assigned_child_key == "light-21-2")
+assert(created[1].label == "조명 21-2")
 local emitted
 local child = {
   id = "child",
-  parent_assigned_child_key = "light-2",
+  parent_assigned_child_key = "light-21-2",
   get_parent_device = function() return bridge end,
   online = noop,
   offline = noop,
   emit_event = function(_, state) emitted = state end,
 }
-children["light-2"] = child
+children["light-21-2"] = child
 handlers.lifecycle_handlers.init(driver, child)
 assert(emitted == "off")
 status(0x21, "\xFF\x01")
@@ -181,16 +182,13 @@ on(driver, child)
 assert(not request)
 status(0x21, "\x00\x00\x01")
 on(driver, child)
-assert(request and request.bytes == command)
-assert(request.matches(parse(answer)[1]))
-local wrong_circuit = unhex("F7 20 01 21 9F 01 00 00 00 00 00 00 00 E2 AA")
-assert(not request.matches(parse(wrong_circuit)[1]))
+assert(not request)
 local devices = require "devices"
-local heating = devices.decode(devices.by_key["thermostat-1"], {
+local heating = devices.decode(devices.by_key["thermostat-4a-1"], {
   command = config.commands.status, data = "\x92\x1D",
 })
 assert(heating.mode == "heat" and heating.setpoint == 18 and heating.temperature == 29)
-print("PASS: command opt-in, live-state gate, circuit confirmation, heating decode")
+print("PASS: unmapped light stays receive-only, heating decode")
 
 local function registrations(key)
   local count = 0
@@ -205,7 +203,7 @@ assert(registrations("light-22-2") == 0)
 status(0x22, "\x00\x01")
 status(0x22, "\x00\x00")
 assert(registrations("light-22-2") == 1)
-assert(registrations("light-bedroom") == 1)
+assert(registrations("light-22-1") == 0)
 local inferred_child = {
   id = "inferred-child",
   parent_assigned_child_key = "light-22-2",

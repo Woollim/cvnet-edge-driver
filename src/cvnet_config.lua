@@ -19,20 +19,11 @@ return {
     { kind = "light", sources = { 0x21, 0x22 }, stride = 1, label = "조명" },
     { kind = "thermostat", sources = { 0x4A, 0x4B }, stride = 2, label = "보일러" },
   },
-  -- Existing child identities and published command mappings.
+  -- Explicit accessory mappings and optional installation-specific overrides.
   -- Position is one-based within the payload.
   overrides = {
     { key = "ventilation", kind = "ventilation", label = "전열교환기", source = 0x71, position = 1, selector = 0x11 },
     { key = "gas", kind = "gas", label = "가스밸브", source = 0x11, position = 1, selector = 0x11 },
     { key = "elevator", kind = "elevator", label = "엘리베이터 호출", source = 0xE1, position = 7 },
-    { key = "light-1", kind = "light", label = "거실 조명 1", source = 0x21, position = 1, selector = 0x11, on_value = 0x03 },
-    { key = "light-2", kind = "light", label = "거실 조명 2", source = 0x21, position = 2, selector = 0x12, on_value = 0x01 },
-    { key = "light-3", kind = "light", label = "거실 복도 조명", source = 0x21, position = 3, selector = 0x13, on_value = 0x01 },
-    { key = "light-bedroom", kind = "light", label = "안방 조명", source = 0x22, position = 1, selector = 0x11, on_value = 0x01 },
-    { key = "thermostat-1", kind = "thermostat", label = "거실 보일러", source = 0x4A, position = 1 },
-    { key = "thermostat-bedroom", kind = "thermostat", label = "안방 보일러", source = 0x4A, position = 3 },
-    { key = "thermostat-room", kind = "thermostat", label = "방 보일러", source = 0x4A, position = 5 },
-    { key = "thermostat-study", kind = "thermostat", label = "서재 보일러", source = 0x4A, position = 7 },
-    { key = "thermostat-dressing", kind = "thermostat", label = "드레스룸 보일러", source = 0x4B, position = 1 },
   },
 }
