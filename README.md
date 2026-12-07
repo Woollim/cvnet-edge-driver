@@ -39,17 +39,31 @@ smarthome/
 
 ## 패키징 및 설치
 
-SmartThings CLI에 로그인한 계정에서 `smarthome` 폴더를 기준으로 실행합니다.
+Node.js가 설치된 맥에서 SmartThings CLI를 준비하세요. 로그인 화면이 나오면 Station이 등록된 Samsung 계정으로 로그인합니다.
 
 ```sh
-smartthings edge:drivers:package .
-smartthings edge:channels:create
-smartthings edge:channels:assign <DRIVER_ID>
-smartthings edge:channels:enroll <HUB_ID>
-smartthings edge:drivers:install <DRIVER_ID>
-smartthings edge:drivers:logcat <DRIVER_ID>
+npm install -g @smartthings/cli
 ```
 
-기존 채널을 쓰는 경우 채널 생성은 생략하고, 프롬프트에서 채널과 허브를 선택합니다. 설치 후 앱에서 **기기 추가 → 주변 기기 검색**을 실행하고, 생성된 **CVnet EW-11 Bridge**의 설정에 EW-11 IP 및 포트를 입력합니다. `logcat`에서 TCP 연결과 재시도, RX/TX Hex, 파싱 결과를 볼 수 있습니다.
+처음 설치하는 채널이라면 채널을 만들고 Station을 등록합니다. 등록할 때 같은 채널과 Station을 선택하세요.
+
+```sh
+smartthings edge:channels:create
+smartthings edge:channels:enroll
+```
+
+저장소 루트에서 실행하면 드라이버를 패키징해 업로드하고, 선택한 채널에 할당한 뒤 허브에 설치합니다.
+
+```sh
+./install.sh --install
+```
+
+ZIP만 만들려면 다음 명령을 실행하세요.
+
+```sh
+./install.sh --build-only ./cvnet-edge-driver.zip
+```
+
+설치 후 앱에서 **기기 추가 → 주변 기기 검색**을 실행하고, 생성된 **CVnet EW-11 Bridge**의 설정에 EW-11 IP 및 포트를 입력합니다. TCP 연결과 재시도, RX/TX Hex, 파싱 결과는 `smartthings edge:drivers:logcat DRIVER_ID`에서 확인할 수 있습니다.
 
 로컬 프로토콜 및 모의 TCP 검증은 Lua 5.3 이상에서 `lua tests/smoke.lua`로 실행합니다.
