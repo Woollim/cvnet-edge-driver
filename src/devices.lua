@@ -29,13 +29,17 @@ for _, rule in ipairs(config.discovery) do
       if not group or not group[position] then
         local circuit = (position - 1) // rule.stride + 1
         local number = (source_index - 1) * slots_per_source + circuit
+        local key = ("%s-%02x-%d"):format(rule.kind, source, circuit)
+        local command = config.light_commands[key]
         add({
-          key = ("%s-%02x-%d"):format(rule.kind, source, circuit),
+          key = key,
           kind = rule.kind,
           label = labels[number] or ("%s %02X-%d"):format(rule.label, source, circuit),
           source = source,
           position = position,
           inferred = true,
+          selector = command and command.selector,
+          on_value = command and command.on_value,
         })
       end
     end

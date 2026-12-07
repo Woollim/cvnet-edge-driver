@@ -31,6 +31,13 @@ return {
       "보일러 6", "보일러 7", "보일러 8",
     },
   },
+  -- Published CSH-5100 light command examples. Off uses a zero payload.
+  light_commands = {
+    ["light-21-1"] = { selector = 0x11, on_value = 0x03 },
+    ["light-21-2"] = { selector = 0x12, on_value = 0x01 },
+    ["light-21-3"] = { selector = 0x13, on_value = 0x01 },
+    ["light-22-1"] = { selector = 0x11, on_value = 0x01 },
+  },
   -- Explicit accessory mappings and optional installation-specific overrides.
   -- Position is one-based within the payload.
   overrides = {

@@ -182,7 +182,9 @@ on(driver, child)
 assert(not request)
 status(0x21, "\x00\x00\x01")
 on(driver, child)
-assert(not request)
+assert(request and request.bytes == command)
+assert(request.matches(parse(answer)[1]))
+assert(not request.matches(parse(unhex("F7 20 01 21 9F 01 00 00 00 00 00 00 00 E2 AA"))[1]))
 local devices = require "devices"
 assert(devices.by_key["light-21-1"].label == "조명 1")
 assert(devices.by_key["light-22-2"].label == "조명 10")
@@ -194,7 +196,7 @@ local heating = devices.decode(devices.by_key["thermostat-4a-1"], {
   command = config.commands.status, data = "\x92\x1D",
 })
 assert(heating.mode == "heat" and heating.setpoint == 18 and heating.temperature == 29)
-print("PASS: unmapped light stays receive-only, heating decode")
+print("PASS: mapped light opt-in and acknowledgement, heating decode")
 
 local function registrations(key)
   local count = 0
@@ -258,3 +260,20 @@ request = nil
 handlers.capability_handlers.momentary.push(driver, endpoint("all-off"))
 assert(request == nil)
 print("PASS: ventilation speed and ACK, close-only gas, one-shot elevator call, retired all-off ignored")
+
+local off = handlers.capability_handlers.switch.off
+status(0x21, "\x01\x01\x01")
+status(0x22, "\x01")
+local published_lights = {
+  { "light-21-1", "F7 20 21 01 11 03 00 00 00 00 00 00 00 56 AA", "F7 20 21 01 11 00 00 00 00 00 00 00 00 53 AA" },
+  { "light-21-2", "F7 20 21 01 12 01 00 00 00 00 00 00 00 55 AA", "F7 20 21 01 12 00 00 00 00 00 00 00 00 54 AA" },
+  { "light-21-3", "F7 20 21 01 13 01 00 00 00 00 00 00 00 56 AA", "F7 20 21 01 13 00 00 00 00 00 00 00 00 55 AA" },
+  { "light-22-1", "F7 20 22 01 11 01 00 00 00 00 00 00 00 55 AA", "F7 20 22 01 11 00 00 00 00 00 00 00 00 54 AA" },
+}
+for _, example in ipairs(published_lights) do
+  on(driver, endpoint(example[1]))
+  assert(request.bytes == unhex(example[2]))
+  off(driver, endpoint(example[1]))
+  assert(request.bytes == unhex(example[3]))
+end
+print("PASS: four published light circuits, on and off frames")
