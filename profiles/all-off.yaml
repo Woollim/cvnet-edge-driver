@@ -2,9 +2,7 @@ name: cvnet-all-off
 components:
   - id: main
     capabilities:
-      - id: switch
-        version: 1
-      - id: refresh
+      - id: momentary
         version: 1
     categories:
-      - name: Switch
+      - name: RemoteController

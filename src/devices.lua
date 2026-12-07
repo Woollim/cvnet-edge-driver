@@ -2,8 +2,11 @@ local capabilities = require "st.capabilities"
 local config = require "cvnet_config"
 
 local devices = {
-  profiles = { light = "cvnet-light", thermostat = "cvnet-thermostat" },
-  by_key = {},
+  profiles = {
+    light = "cvnet-light", thermostat = "cvnet-thermostat", ventilation = "cvnet-ventilation",
+    gas = "cvnet-gas", elevator = "cvnet-elevator", all_off = "cvnet-all-off",
+  },
+  by_key = { [config.all_off.key] = config.all_off },
   by_source = {},
 }
 
@@ -45,6 +48,22 @@ function devices.decode(entry, frame)
     if setpoint < 5 or setpoint > 40 or not temperature or temperature > 60 then return nil end
     return { mode = value >= 128 and "heat" or "off", setpoint = setpoint, temperature = temperature }
   end
+  if entry.kind == "elevator" then
+    local floor = frame.data:sub(entry.position, entry.position + 1)
+    if frame.command == config.commands.status and floor:match("^%d%d$") then
+      return { floor = floor }
+    end
+    return nil
+  end
+  if entry.kind == "ventilation" or entry.kind == "gas" then
+    if frame.command ~= config.commands.status and frame.command ~= config.commands.accessory_ack then return nil end
+    if value ~= 0 and value ~= 1 then return nil end
+    if entry.kind == "gas" then return { valve = value == 0 and "closed" or "open" } end
+    if value == 0 then return { switch = "off", speed = 0 } end
+    local speed = frame.data:byte(entry.position + 2)
+    if not speed or speed < 1 or speed > 3 then return nil end
+    return { switch = "on", speed = speed }
+  end
   if frame.command ~= config.commands.status and frame.command ~= config.commands.light_ack then return nil end
   if value ~= 0 and value ~= 1 then return nil end
   return { switch = value == 1 and "on" or "off" }
@@ -59,8 +78,13 @@ function devices.emit(child, state)
     child:emit_event(capabilities.temperatureMeasurement.temperature({
       value = state.temperature, unit = "C",
     }))
-  else
+  elseif state.valve then
+    child:emit_event(capabilities.valve.valve(state.valve))
+  elseif state.switch then
     child:emit_event(capabilities.switch.switch(state.switch))
+    if state.speed and state.speed > 0 then
+      child:emit_event(capabilities.switchLevel.level(math.floor(state.speed * 100 / 3 + 0.5)))
+    end
   end
 end
 

@@ -71,7 +71,12 @@ function Transport:serve(client)
         -- A partial write makes the remote frame state uncertain. Reconnect without replay.
         return send_error or "partial TCP write"
       end
-      pending.deadline = socket.gettime() + timing.response_timeout
+      if pending.matches then
+        pending.deadline = socket.gettime() + timing.response_timeout
+      else
+        pending = nil
+        last_rx = socket.gettime()
+      end
     end
   end
   return "stopped"

@@ -48,8 +48,9 @@ local function apply_endpoint(driver, bridge)
   local port = tonumber(preferences.ewPort)
   local old = runtimes[bridge.id]
   local enable_light_control = preferences.enableLightControl == true
+  local enable_accessory_control = preferences.enableAccessoryControl == true
   if old and old.transport.host == host and old.transport.port == port
-      and old.transport.transmit == enable_light_control then return end
+      and old.light_control == enable_light_control and old.accessory_control == enable_accessory_control then return end
   if old then old.transport:stop() end
   runtimes[bridge.id] = nil
   set_online(bridge, false)
@@ -65,7 +66,9 @@ local function apply_endpoint(driver, bridge)
     return
   end
 
-  local runtime = { states = {} }
+  local runtime = {
+    states = {}, light_control = enable_light_control, accessory_control = enable_accessory_control,
+  }
   runtime.transport = Transport.new(config, host, port, {
     connection = function(online)
       if runtimes[bridge.id] ~= runtime then return end
@@ -89,19 +92,29 @@ local function apply_endpoint(driver, bridge)
           local unseen_off = entry.inferred and state.switch == "off"
             and not child and not runtime.states[entry.key]
           if not unseen_off then
+            local previous = runtime.states[entry.key]
             runtime.states[entry.key] = state
+            if state.floor and (not previous or previous.floor ~= state.floor) then
+              log.info("CVnet elevator floor: " .. state.floor)
+            end
             if child then
               child:online()
               devices.emit(child, state)
             else
               ensure_child(driver, bridge, entry)
             end
+            if entry.kind == "light" and entry.selector and enable_light_control then
+              local action = config.all_off
+              runtime.states[action.key] = {}
+              local button = bridge:get_child_by_parent_assigned_key(action.key)
+              if button then button:online() else ensure_child(driver, bridge, action) end
+            end
           end
         end
       end
     end,
   })
-  runtime.transport.transmit = enable_light_control
+  runtime.transport.transmit = enable_light_control or enable_accessory_control
   runtimes[bridge.id] = runtime
   runtime.transport:start()
 end
@@ -169,34 +182,84 @@ local function refresh(_, device)
   if state then devices.emit(device, state) end
 end
 
+local function send(runtime, label, frame, matches)
+  frame.data = frame.data .. string.rep("\0", config.frame.payload_size - #frame.data)
+  local ok, err = runtime.transport:enqueue({
+    label = label,
+    bytes = protocol.encode(config.frame, frame),
+    retries = config.timing.retries,
+    matches = matches,
+  })
+  if not ok then log.info(("CVnet %s: %s"):format(label, err)) end
+end
+
+local function send_to_device(runtime, entry, data, expected_field, expected_value)
+  send(runtime, entry.key, {
+    destination = entry.source, source = config.controller, command = entry.selector, data = data,
+  }, function(frame)
+    if frame.source ~= entry.source or frame.destination ~= config.controller then return false end
+    local state = devices.decode(entry, frame)
+    return state ~= nil and state[expected_field] == expected_value
+  end)
+end
+
+local function send_light(runtime, entry, turn_on)
+  if not runtime.light_control or not entry.selector or not entry.on_value then return end
+  local value = turn_on and entry.on_value or 0
+  send_to_device(runtime, entry, string.char(value), "switch", turn_on and "on" or "off")
+end
+
+local function send_ventilation(runtime, entry, speed)
+  if not runtime.accessory_control then return end
+  local data = speed > 0 and string.char(1, 1, speed) or "\0"
+  send_to_device(runtime, entry, data, "speed", speed)
+end
+
 local function switch(turn_on)
   return function(_, device)
     local bridge, entry = target(device)
-    if not bridge or entry.kind ~= "light" then return end
-    if not entry.selector or not entry.on_value then
-      log.info("CVnet light command mapping is unavailable: " .. entry.key)
-      return
+    local runtime = bridge and runtimes[bridge.id]
+    local state = runtime and runtime.states[entry.key]
+    if not state then return end
+    if entry.kind == "light" then
+      send_light(runtime, entry, turn_on)
+    elseif entry.kind == "ventilation" then
+      send_ventilation(runtime, entry, turn_on and math.max(state.speed, 1) or 0)
     end
-    local runtime = runtimes[bridge.id]
-    if not runtime or not runtime.states[entry.key] then
-      log.info("CVnet light command requires a live status frame: " .. entry.key)
-      return
-    end
-    local expected = turn_on and "on" or "off"
-    local data = string.char(turn_on and entry.on_value or 0) .. string.rep("\0", config.frame.payload_size - 1)
-    local ok, err = runtime.transport:enqueue({
-      label = entry.key,
-      bytes = protocol.encode(config.frame, {
-        destination = entry.source, source = config.controller, command = entry.selector, data = data,
-      }),
-      retries = config.timing.retries,
-      matches = function(frame)
-        if frame.source ~= entry.source or frame.destination ~= config.controller then return false end
-        local state = devices.decode(entry, frame)
-        return state ~= nil and state.switch == expected
-      end,
+  end
+end
+
+local function set_level(_, device, command)
+  local bridge, entry = target(device)
+  local runtime = bridge and runtimes[bridge.id]
+  local level = command.args.level
+  if not runtime or not runtime.states[entry.key] or entry.kind ~= "ventilation"
+      or type(level) ~= "number" or level < 0 or level > 100 then return end
+  send_ventilation(runtime, entry, level == 0 and 0 or math.max(1, math.floor(level * 3 / 100 + 0.5)))
+end
+
+local function close_valve(_, device)
+  local bridge, entry = target(device)
+  local runtime = bridge and runtimes[bridge.id]
+  if runtime and runtime.accessory_control and runtime.states[entry.key] and entry.kind == "gas" then
+    send_to_device(runtime, entry, "\0", "valve", "closed")
+  end
+end
+
+local function push(_, device)
+  local bridge, entry = target(device)
+  local runtime = bridge and runtimes[bridge.id]
+  if not runtime or not runtime.states[entry.key] then return end
+  if entry.kind == "elevator" and runtime.accessory_control then
+    -- A call is a pulse. The public mapping defines no reliable acknowledgement.
+    local call = config.elevator_call
+    send(runtime, entry.key, {
+      destination = call.destination, source = call.source, command = call.command, data = call.data,
     })
-    if not ok then log.info(("CVnet %s: %s"):format(entry.key, err)) end
+  elseif entry.kind == "all_off" and runtime.light_control then
+    for _, light in ipairs(config.overrides) do
+      if light.kind == "light" and runtime.states[light.key] then send_light(runtime, light, false) end
+    end
   end
 end
 
@@ -204,6 +267,9 @@ local driver = Driver("cvnet-ew11", {
   discovery = discover,
   lifecycle_handlers = { init = init, removed = removed, infoChanged = init },
   capability_handlers = {
+    [capabilities.switchLevel.ID] = { [capabilities.switchLevel.commands.setLevel.NAME] = set_level },
+    [capabilities.valve.ID] = { [capabilities.valve.commands.close.NAME] = close_valve },
+    [capabilities.momentary.ID] = { [capabilities.momentary.commands.push.NAME] = push },
     [capabilities.refresh.ID] = { [capabilities.refresh.commands.refresh.NAME] = refresh },
     [capabilities.switch.ID] = {
       [capabilities.switch.commands.on.NAME] = switch(true),

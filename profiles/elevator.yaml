@@ -1,0 +1,8 @@
+name: cvnet-elevator
+components:
+  - id: main
+    capabilities:
+      - id: momentary
+        version: 1
+    categories:
+      - name: RemoteController

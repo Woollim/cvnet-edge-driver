@@ -227,3 +227,29 @@ assert(emitted == "off" and registrations("light-22-2") == 1)
 status(0x4B, "\x00\x00\x92\x1D")
 assert(registrations("thermostat-4b-2") == 1)
 print("PASS: inferred light and thermostat slots, zero padding, existing child reuse, receive-only inferred lights")
+
+bridge.preferences.enableAccessoryControl = true
+handlers.lifecycle_handlers.infoChanged(driver, bridge)
+local function endpoint(key)
+  return {
+    parent_assigned_child_key = key,
+    get_parent_device = function() return bridge end,
+  }
+end
+status(0x71, "\x01\x01\x02")
+status(0x11, "\x01")
+status(0xE1, "\x02\x00\x00\x00\x00\x02" .. "13")
+status(0x21, "\x01")
+assert(registrations("ventilation") == 1 and registrations("gas-1") == 1 and registrations("elevator") == 1)
+assert(registrations("all-off") == 1)
+handlers.capability_handlers.switchLevel.setLevel(driver, endpoint("ventilation"), { args = { level = 67 } })
+assert(request.bytes == unhex("F7 20 71 01 11 01 01 02 00 00 00 00 00 A7 AA"))
+assert(request.matches(parse(unhex("F7 20 01 71 91 01 01 02 00 00 00 00 00 27 AA"))[1]))
+handlers.capability_handlers.valve.close(driver, endpoint("gas-1"))
+assert(request.bytes == unhex("F7 20 11 01 11 00 00 00 00 00 00 00 00 43 AA"))
+handlers.capability_handlers.momentary.push(driver, endpoint("elevator"))
+assert(request.bytes == unhex("F7 20 01 81 81 02 00 00 00 00 00 00 00 25 AA"))
+assert(request.matches == nil)
+handlers.capability_handlers.momentary.push(driver, endpoint("all-off"))
+assert(request.bytes == unhex("F7 20 21 01 11 00 00 00 00 00 00 00 00 53 AA"))
+print("PASS: ventilation speed and ACK, close-only gas, one-shot elevator call, mapped lights all-off")

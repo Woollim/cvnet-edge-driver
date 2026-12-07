@@ -31,3 +31,10 @@ preferences:
     preferenceType: boolean
     definition:
       default: false
+  - name: enableAccessoryControl
+    title: Enable CVnet accessory commands
+    description: Enable ventilation, gas close, and elevator call after confirming the CVnet mapping.
+    required: true
+    preferenceType: boolean
+    definition:
+      default: false
