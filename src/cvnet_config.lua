@@ -23,7 +23,7 @@ return {
   -- Position is one-based within the payload.
   overrides = {
     { key = "ventilation", kind = "ventilation", label = "전열교환기", source = 0x71, position = 1, selector = 0x11 },
-    { key = "gas-1", kind = "gas", label = "가스밸브 잠금", source = 0x11, position = 1, selector = 0x11 },
+    { key = "gas", kind = "gas", label = "가스밸브", source = 0x11, position = 1, selector = 0x11 },
     { key = "elevator", kind = "elevator", label = "엘리베이터 호출", source = 0xE1, position = 7 },
     { key = "light-1", kind = "light", label = "거실 조명 1", source = 0x21, position = 1, selector = 0x11, on_value = 0x03 },
     { key = "light-2", kind = "light", label = "거실 조명 2", source = 0x21, position = 2, selector = 0x12, on_value = 0x01 },
