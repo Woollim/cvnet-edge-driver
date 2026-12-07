@@ -103,12 +103,6 @@ local function apply_endpoint(driver, bridge)
             else
               ensure_child(driver, bridge, entry)
             end
-            if entry.kind == "light" and entry.selector and enable_light_control then
-              local action = config.all_off
-              runtime.states[action.key] = {}
-              local button = bridge:get_child_by_parent_assigned_key(action.key)
-              if button then button:online() else ensure_child(driver, bridge, action) end
-            end
           end
         end
       end
@@ -256,10 +250,6 @@ local function push(_, device)
     send(runtime, entry.key, {
       destination = call.destination, source = call.source, command = call.command, data = call.data,
     })
-  elseif entry.kind == "all_off" and runtime.light_control then
-    for _, light in ipairs(config.overrides) do
-      if light.kind == "light" and runtime.states[light.key] then send_light(runtime, light, false) end
-    end
   end
 end
 

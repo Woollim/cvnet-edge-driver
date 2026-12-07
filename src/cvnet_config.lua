@@ -3,7 +3,6 @@ return {
   frame = { header = 0xF7, footer = 0xAA, family = 0x20, payload_size = 8 },
   controller = 0x01,
   commands = { status = 0x81, light_ack = 0x9F, accessory_ack = 0x91 },
-  all_off = { key = "all-off", kind = "all_off", label = "제어 가능한 조명 일괄소등" },
   elevator_call = { destination = 0x01, source = 0x81, command = 0x81, data = "\x02" },
   timing = {
     connect_timeout = 3,

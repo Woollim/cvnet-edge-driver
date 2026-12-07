@@ -4,9 +4,9 @@ local config = require "cvnet_config"
 local devices = {
   profiles = {
     light = "cvnet-light", thermostat = "cvnet-thermostat", ventilation = "cvnet-ventilation",
-    gas = "cvnet-gas", elevator = "cvnet-elevator", all_off = "cvnet-all-off",
+    gas = "cvnet-gas", elevator = "cvnet-elevator",
   },
-  by_key = { [config.all_off.key] = config.all_off },
+  by_key = {},
   by_source = {},
 }
 
