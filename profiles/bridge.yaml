@@ -1,0 +1,33 @@
+name: cvnet-bridge
+components:
+  - id: main
+    capabilities:
+      - id: refresh
+        version: 1
+    categories:
+      - name: Bridges
+preferences:
+  - name: ewHost
+    title: EW-11 IPv4 address
+    description: Local IPv4 address assigned to the EW-11.
+    required: false
+    preferenceType: string
+    definition:
+      stringType: text
+      default: ""
+  - name: ewPort
+    title: EW-11 TCP port
+    description: TCP server port configured on the EW-11.
+    required: true
+    preferenceType: integer
+    definition:
+      minimum: 1
+      maximum: 65535
+      default: 8899
+  - name: enableLightControl
+    title: Enable CVnet light commands
+    description: Enable after confirming live CVnet status and circuit mapping.
+    required: true
+    preferenceType: boolean
+    definition:
+      default: false

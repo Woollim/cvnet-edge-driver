@@ -1,0 +1,55 @@
+# CVnet EW-11 SmartThings Edge 드라이버
+
+SmartThings 허브가 LAN에서 EW-11 TCP 서버에 직접 연결합니다. SmartThings 앱에서 **주변 기기 검색**을 실행하면 브릿지 한 개를 만들고, 브릿지는 연결 후 회로별 조명과 보일러의 유효한 상태 프레임을 처음 받은 시점에 해당 자식 기기를 생성합니다.
+
+```text
+smarthome/
+├── config.yml
+├── fingerprints.yml
+├── profiles/
+│   ├── bridge.yaml
+│   ├── light.yaml
+│   ├── thermostat.yaml
+│   ├── gas.yaml
+│   └── all-off.yaml
+├── src/
+│   ├── init.lua
+│   ├── cvnet_config.lua
+│   ├── cvnet_protocol.lua
+│   ├── devices.lua
+│   └── transport.lua
+└── tests/
+    └── smoke.lua
+```
+
+## EW-11 및 프로토콜 설정
+
+1. EW-11을 TCP 서버 및 투명 시리얼 전송 모드로 설정합니다. 공개 CVnet 설정의 UART 값은 9600 / 8N1입니다. 배선과 시리얼 설정은 대상 설치 환경에서 확인합니다. 허브에서 EW-11의 LAN IPv4 주소와 포트로 접속할 수 있어야 합니다. 드라이버 기본 포트는 8899입니다.
+2. 기본값에서 드라이버는 수신만 합니다. 공개 CSH-5100 예시의 구조는 `F7 | 20 | 목적지 | 송신지 | 명령 | 데이터 8바이트 | ADD | AA`입니다. ADD는 헤더·푸터를 제외한 본문의 합을 256으로 나눈 나머지입니다. 실제 CSH-2120에서는 수신 로그와 대조하세요.
+3. 설정의 장치 주소, 데이터 바이트 위치, 조명 명령과 켜짐 값을 조정하려면 `src/cvnet_config.lua`를 수정합니다. 여러 조명 회로 또는 보일러가 한 상태 프레임을 공유할 수 있습니다.
+4. 월패드에서 조명을 켜고 끌 때 앱의 올바른 회로가 반응하는 것을 확인한 뒤, 브릿지 설정에서 **Enable CVnet light commands**를 켜고 조명을 시험합니다. 현재 연결에서 해당 회로의 상태 프레임을 한 번 받아야 명령을 전송합니다. 보일러는 온도와 모드 표시를 지원합니다. 가스밸브와 일괄소등은 확인된 매핑이 없어 이 구성에서 설치하거나 제어할 수 없습니다.
+
+드라이버는 한 번에 조명 요청 하나를 전송합니다. 수신 버스가 유휴 상태일 때 요청을 전송하고, 조명 주소·회로·목표 상태가 응답과 맞는지 확인합니다. 응답이 없으면 초기 전송 이후 최대 3번 재시도합니다. 연결이 끊기면 미완료 요청과 캐시를 폐기하고 다시 연결합니다.
+
+## 자식 기기 자동 등록
+
+체크섬과 구조가 유효한 상태 프레임을 받으면, 그 주소와 데이터 위치가 설정과 일치하는 기기를 생성합니다. 이후 같은 프레임은 기존 기기의 상태를 갱신합니다. 등록이 진행되는 동안 받은 최신 상태는 기기가 초기화될 때 반영합니다.
+
+프로토콜 참고 자료는 [CSH-5100 Home Assistant 애드온 매핑](https://github.com/bench87/cvnet-homeassistant-addon/blob/main/wallpad/config/configurations.yml)과 [ESPHome CVnet 설정](https://github.com/eigger/espcomponents/blob/master/packages/wallpad/cvnet/cvnet.yaml)입니다.
+
+## 패키징 및 설치
+
+SmartThings CLI에 로그인한 계정에서 `smarthome` 폴더를 기준으로 실행합니다.
+
+```sh
+smartthings edge:drivers:package .
+smartthings edge:channels:create
+smartthings edge:channels:assign <DRIVER_ID>
+smartthings edge:channels:enroll <HUB_ID>
+smartthings edge:drivers:install <DRIVER_ID>
+smartthings edge:drivers:logcat <DRIVER_ID>
+```
+
+기존 채널을 쓰는 경우 채널 생성은 생략하고, 프롬프트에서 채널과 허브를 선택합니다. 설치 후 앱에서 **기기 추가 → 주변 기기 검색**을 실행하고, 생성된 **CVnet EW-11 Bridge**의 설정에 EW-11 IP 및 포트를 입력합니다. `logcat`에서 TCP 연결과 재시도, RX/TX Hex, 파싱 결과를 볼 수 있습니다.
+
+로컬 프로토콜 및 모의 TCP 검증은 Lua 5.3 이상에서 `lua tests/smoke.lua`로 실행합니다.

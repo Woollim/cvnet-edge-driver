@@ -1,0 +1,3 @@
+# LAN bridge creation is handled by discovery in src/init.lua.
+zigbeeManufacturer: []
+zwaveManufacturer: []

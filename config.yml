@@ -1,0 +1,5 @@
+name: CVnet EW-11 Bridge
+packageKey: cvnet-ew11-lan
+permissions:
+  lan: {}
+  discovery: {}
