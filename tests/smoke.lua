@@ -156,7 +156,7 @@ assert(#created == 0)
 status(0x21, "\xFF\x01")
 status(0x21, "\xFF\x00")
 assert(#created == 1 and created[1].parent_assigned_child_key == "light-21-2")
-assert(created[1].label == "조명 21-2")
+assert(created[1].label == "조명 2")
 local emitted
 local child = {
   id = "child",
@@ -184,6 +184,11 @@ status(0x21, "\x00\x00\x01")
 on(driver, child)
 assert(not request)
 local devices = require "devices"
+assert(devices.by_key["light-21-1"].label == "조명 1")
+assert(devices.by_key["light-22-2"].label == "조명 10")
+assert(devices.by_key["thermostat-4a-1"].label == "보일러 1")
+assert(devices.by_key["thermostat-4b-4"].label == "보일러 8")
+assert(config.label_overrides.thermostat[10] == "보일러 10")
 local heating = devices.decode(devices.by_key["thermostat-4a-1"], {
   command = config.commands.status, data = "\x92\x1D",
 })

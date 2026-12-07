@@ -19,6 +19,17 @@ return {
     { kind = "light", sources = { 0x21, 0x22 }, stride = 1, label = "조명" },
     { kind = "thermostat", sources = { 0x4A, 0x4B }, stride = 2, label = "보일러" },
   },
+  -- Labels are ordered by discovery source, then by payload slot.
+  label_overrides = {
+    light = {
+      "조명 1", "조명 2", "조명 3", "조명 4", "조명 5",
+      "조명 6", "조명 7", "조명 8", "조명 9", "조명 10",
+    },
+    thermostat = {
+      "보일러 1", "보일러 2", "보일러 3", "보일러 4", "보일러 5",
+      "보일러 6", "보일러 7", "보일러 8", "보일러 9", "보일러 10",
+    },
+  },
   -- Explicit accessory mappings and optional installation-specific overrides.
   -- Position is one-based within the payload.
   overrides = {

@@ -21,15 +21,18 @@ end
 
 for _, entry in ipairs(config.overrides) do add(entry) end
 for _, rule in ipairs(config.discovery) do
-  for _, source in ipairs(rule.sources) do
+  local labels = config.label_overrides[rule.kind] or {}
+  local slots_per_source = config.frame.payload_size // rule.stride
+  for source_index, source in ipairs(rule.sources) do
     for position = 1, config.frame.payload_size - rule.stride + 1, rule.stride do
       local group = devices.by_source[source]
       if not group or not group[position] then
         local circuit = (position - 1) // rule.stride + 1
+        local number = (source_index - 1) * slots_per_source + circuit
         add({
           key = ("%s-%02x-%d"):format(rule.kind, source, circuit),
           kind = rule.kind,
-          label = ("%s %02X-%d"):format(rule.label, source, circuit),
+          label = labels[number] or ("%s %02X-%d"):format(rule.label, source, circuit),
           source = source,
           position = position,
           inferred = true,
