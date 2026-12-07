@@ -53,7 +53,7 @@ local function apply_endpoint(driver, bridge)
   if old then old.transport:stop() end
   runtimes[bridge.id] = nil
   set_online(bridge, false)
-  for _, entry in ipairs(config.devices) do
+  for _, entry in pairs(devices.by_key) do
     local child = bridge:get_child_by_parent_assigned_key(entry.key)
     if child then set_online(child, false) end
   end
@@ -72,7 +72,7 @@ local function apply_endpoint(driver, bridge)
       set_online(bridge, online)
       if not online then
         runtime.states = {}
-        for _, entry in ipairs(config.devices) do
+        for _, entry in pairs(devices.by_key) do
           local child = bridge:get_child_by_parent_assigned_key(entry.key)
           if child then set_online(child, false) end
         end
@@ -81,16 +81,21 @@ local function apply_endpoint(driver, bridge)
     frame = function(frame)
       if runtimes[bridge.id] ~= runtime then return end
       if frame.destination ~= config.controller or frame.command ~= config.commands.status then return end
-      for _, entry in ipairs(devices.by_source[frame.source] or {}) do
+      for _, entry in pairs(devices.by_source[frame.source] or {}) do
         local state = devices.decode(entry, frame)
         if state then
-          runtime.states[entry.key] = state
           local child = bridge:get_child_by_parent_assigned_key(entry.key)
-          if child then
-            child:online()
-            devices.emit(child, state)
-          else
-            ensure_child(driver, bridge, entry)
+          -- An unused light slot and an installed light that is off may both be zero.
+          local unseen_off = entry.inferred and state.switch == "off"
+            and not child and not runtime.states[entry.key]
+          if not unseen_off then
+            runtime.states[entry.key] = state
+            if child then
+              child:online()
+              devices.emit(child, state)
+            else
+              ensure_child(driver, bridge, entry)
+            end
           end
         end
       end
@@ -168,6 +173,10 @@ local function switch(turn_on)
   return function(_, device)
     local bridge, entry = target(device)
     if not bridge or entry.kind ~= "light" then return end
+    if not entry.selector or not entry.on_value then
+      log.info("CVnet light command mapping is unavailable: " .. entry.key)
+      return
+    end
     local runtime = runtimes[bridge.id]
     if not runtime or not runtime.states[entry.key] then
       log.info("CVnet light command requires a live status frame: " .. entry.key)

@@ -191,3 +191,39 @@ local heating = devices.decode(devices.by_key["thermostat-1"], {
 })
 assert(heating.mode == "heat" and heating.setpoint == 18 and heating.temperature == 29)
 print("PASS: command opt-in, live-state gate, circuit confirmation, heating decode")
+
+local function registrations(key)
+  local count = 0
+  for _, metadata in ipairs(created) do
+    if metadata.parent_assigned_child_key == key then count = count + 1 end
+  end
+  return count
+end
+
+status(0x22, "\x00\x00")
+assert(registrations("light-22-2") == 0)
+status(0x22, "\x00\x01")
+status(0x22, "\x00\x00")
+assert(registrations("light-22-2") == 1)
+assert(registrations("light-bedroom") == 1)
+local inferred_child = {
+  id = "inferred-child",
+  parent_assigned_child_key = "light-22-2",
+  get_parent_device = function() return bridge end,
+  online = noop,
+  offline = function() emitted = "offline" end,
+  emit_event = function(_, state) emitted = state end,
+}
+children["light-22-2"] = inferred_child
+handlers.lifecycle_handlers.init(driver, inferred_child)
+assert(emitted == "off")
+request = nil
+on(driver, inferred_child)
+assert(not request)
+callbacks.connection(false)
+assert(emitted == "offline")
+status(0x22, "\x00\x00")
+assert(emitted == "off" and registrations("light-22-2") == 1)
+status(0x4B, "\x00\x00\x92\x1D")
+assert(registrations("thermostat-4b-2") == 1)
+print("PASS: inferred light and thermostat slots, zero padding, existing child reuse, receive-only inferred lights")

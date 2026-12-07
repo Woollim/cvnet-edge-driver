@@ -7,12 +7,33 @@ local devices = {
   by_source = {},
 }
 
-for _, entry in ipairs(config.devices) do
+local function add(entry)
   assert(not devices.by_key[entry.key], "duplicate CVnet child key")
-  devices.by_key[entry.key] = entry
   local group = devices.by_source[entry.source] or {}
-  group[#group + 1] = entry
+  assert(not group[entry.position], "duplicate CVnet payload position")
+  devices.by_key[entry.key] = entry
   devices.by_source[entry.source] = group
+  group[entry.position] = entry
+end
+
+for _, entry in ipairs(config.overrides) do add(entry) end
+for _, rule in ipairs(config.discovery) do
+  for _, source in ipairs(rule.sources) do
+    for position = 1, config.frame.payload_size - rule.stride + 1, rule.stride do
+      local group = devices.by_source[source]
+      if not group or not group[position] then
+        local circuit = (position - 1) // rule.stride + 1
+        add({
+          key = ("%s-%02x-%d"):format(rule.kind, source, circuit),
+          kind = rule.kind,
+          label = ("%s %02X-%d"):format(rule.label, source, circuit),
+          source = source,
+          position = position,
+          inferred = true,
+        })
+      end
+    end
+  end
 end
 
 function devices.decode(entry, frame)

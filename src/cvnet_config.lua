@@ -13,8 +13,14 @@ return {
     reconnect_max = 30,
     queue_limit = 32,
   },
-  -- Several circuits share one source address. position is one-based within the payload.
-  devices = {
+  -- Observed CSH-5100 source addresses and payload slot layouts.
+  discovery = {
+    { kind = "light", sources = { 0x21, 0x22 }, stride = 1, label = "조명" },
+    { kind = "thermostat", sources = { 0x4A, 0x4B }, stride = 2, label = "보일러" },
+  },
+  -- Existing child identities and published command mappings.
+  -- Position is one-based within the payload.
+  overrides = {
     { key = "light-1", kind = "light", label = "거실 조명 1", source = 0x21, position = 1, selector = 0x11, on_value = 0x03 },
     { key = "light-2", kind = "light", label = "거실 조명 2", source = 0x21, position = 2, selector = 0x12, on_value = 0x01 },
     { key = "light-3", kind = "light", label = "거실 복도 조명", source = 0x21, position = 3, selector = 0x13, on_value = 0x01 },
