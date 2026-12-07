@@ -1,5 +1,5 @@
 name: CVnet EW-11 Bridge
-packageKey: cvnet-ew11-lan
+packageKey: woollim.cvnet.edge-driver
 permissions:
   lan: {}
   discovery: {}
