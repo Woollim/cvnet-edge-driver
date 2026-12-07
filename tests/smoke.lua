@@ -188,7 +188,8 @@ assert(devices.by_key["light-21-1"].label == "조명 1")
 assert(devices.by_key["light-22-2"].label == "조명 10")
 assert(devices.by_key["thermostat-4a-1"].label == "보일러 1")
 assert(devices.by_key["thermostat-4b-4"].label == "보일러 8")
-assert(config.label_overrides.thermostat[10] == "보일러 10")
+assert(devices.by_key["light-22-8"].label == "조명 16")
+assert(#config.label_overrides.light == 16 and #config.label_overrides.thermostat == 8)
 local heating = devices.decode(devices.by_key["thermostat-4a-1"], {
   command = config.commands.status, data = "\x92\x1D",
 })
